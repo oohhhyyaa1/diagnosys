@@ -16,7 +16,6 @@ class PerformancePage(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("background: transparent;")
         scroll.viewport().setAutoFillBackground(False)
         root = QWidget()
         root.setObjectName("DashboardPage")

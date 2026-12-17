@@ -33,6 +33,7 @@ from diagnosys.collectors.system.process import ProcessCollector
 from diagnosys.collectors.system.thermal import ThermalCollector
 from diagnosys.collectors.system.uptime import UptimeCollector
 from diagnosys.config.settings import Settings
+from diagnosys.diagnostics import checkup
 from diagnosys.diagnostics.rules import AnomalyDetector
 from diagnosys.diagnostics.thermal import ThermalDiagnosticEngine
 from diagnosys.models.diagnostics import DiagnosisResult
@@ -148,6 +149,7 @@ class MainWindow(QMainWindow):
         self.refresh_timer.timeout.connect(self.refresh)
         self.refresh_timer.start(self.refresh_ms)
         self.refresh()
+        QTimer.singleShot(0, self.run_checkup)
 
     def _build(self) -> None:
         shell = QWidget(objectName="AppShell")
@@ -159,7 +161,7 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(210)
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(15, 20, 15, 16)
-        side.setSpacing(8)
+        side.setSpacing(3)
 
         brand_row = QHBoxLayout()
         brand_row.setSpacing(9)
@@ -173,35 +175,35 @@ class MainWindow(QMainWindow):
         side.addLayout(brand_row)
         tagline = QLabel("Find what changed. Check what helped.")
         tagline.setObjectName("Muted")
+        tagline.setWordWrap(True)
         side.addWidget(tagline)
         side.addSpacing(22)
 
-        self.nav_buttons: list[QPushButton] = []
         self.nav_icons = ("overview", "network", "diagnosis", "history", "settings", "settings", "thermal", "disk", "gaming", "processes", "performance")
+        # (section heading, ((label, page index), ...)) in display order.
         nav = (
-            ("Home", 0),
-            ("Network", 1),
-            ("Diagnostics", 2),
-            ("History & reports", 3),
-            ("Capabilities", 4),
-            ("Settings", 5),
-            ("Thermal", 6),
-            ("Disk Health", 7),
-            ("Gaming", 8),
-            ("Processes", 9),
-            ("Performance", 10),
+            (None, (("Home", 0), ("Fix a problem", 2), ("History & reports", 3))),
+            ("DETAILS", (("Performance", 10), ("Processes", 9), ("Network", 1), ("Thermal", 6), ("Disk health", 7), ("Gaming", 8))),
+            ("APP", (("Settings", 5), ("What can be read", 4))),
         )
-        for text, index in nav:
-            button = QPushButton(text, objectName="NavButton")
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setMinimumHeight(42)
-            button.setIconSize(QSize(18, 18))
-            button.setIcon(self._nav_icon(self.nav_icons[index], TOKENS.accent if index == 0 else TOKENS.secondary))
-            button.clicked.connect(lambda checked=False, i=index: self._navigate(i))
-            side.addWidget(button)
-            button.setChecked(index == 0)
-            self.nav_buttons.append(button)
+        buttons: dict[int, QPushButton] = {}
+        for heading, entries in nav:
+            if heading:
+                side.addSpacing(8)
+                side.addWidget(QLabel(heading, objectName="TinyLabel"))
+            for text, index in entries:
+                button = QPushButton(text.replace("&", "&&"), objectName="NavButton")
+                button.setCheckable(True)
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setMinimumHeight(32)
+                button.setIconSize(QSize(18, 18))
+                button.setIcon(self._nav_icon(self.nav_icons[index], TOKENS.accent if index == 0 else TOKENS.secondary))
+                button.clicked.connect(lambda checked=False, i=index: self._navigate(i))
+                side.addWidget(button)
+                button.setChecked(index == 0)
+                buttons[index] = button
+        # Indexed by page number, not by position in the sidebar.
+        self.nav_buttons = [buttons[index] for index in range(len(buttons))]
 
         side.addStretch(1)
         privacy = QFrame(objectName="InsetPanel")
@@ -264,7 +266,7 @@ class MainWindow(QMainWindow):
 
     def _navigate(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
-        labels = ("HOME", "NETWORK HEALTH", "DIAGNOSTICS", "HISTORY & REPORTS", "CAPABILITIES", "SETTINGS", "THERMAL MONITORING", "DISK HEALTH", "GAMING DIAGNOSTICS", "PROCESS ACTIVITY", "PERFORMANCE")
+        labels = ("HOME", "NETWORK HEALTH", "FIX A PROBLEM", "HISTORY & REPORTS", "WHAT CAN BE READ", "SETTINGS", "THERMAL MONITORING", "DISK HEALTH", "GAMING DIAGNOSTICS", "PROCESS ACTIVITY", "PERFORMANCE")
         self.section_label.setText(labels[index])
         for current, button in enumerate(self.nav_buttons):
             selected = current == index
@@ -336,7 +338,6 @@ class MainWindow(QMainWindow):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("background: transparent;")
         scroll.viewport().setAutoFillBackground(False)
         page = QWidget()
         page.setObjectName("DashboardPage")
@@ -607,7 +608,9 @@ class MainWindow(QMainWindow):
         }.get(key, ())
         for control in controls:
             control.setEnabled(not active)
-        if key == "network":
+        if key == "checkup":
+            self.checkup_card.set_running(active)
+        elif key == "network":
             self.network_check_button.setText("Checking…" if active else "Run network check")
             self.run_focused_check_button.setText("Checking…" if active else "Run connection check")
             self.run_focused_check_button.setEnabled(not active and self._active_investigation is not None)
@@ -624,7 +627,7 @@ class MainWindow(QMainWindow):
         elif key == "capture":
             self.capture_button.setText("Capturing…" if active else "Capture incident")
         elif key == "investigation_finish":
-            self.stop_investigation_button.setText("Analyzing…" if active else "Stop & analyze")
+            self.stop_investigation_button.setText("Analyzing…" if active else "Stop && analyze")
             if active:
                 self.stop_investigation_button.setEnabled(False)
             else:
@@ -637,6 +640,9 @@ class MainWindow(QMainWindow):
 
     def _show_error(self, error: str) -> None:
         QMessageBox.warning(self, "Diagnosys", error)
+
+    def run_checkup(self) -> None:
+        self._run_async("checkup", checkup.run_checkup, self.checkup_card.show_result)
 
     def refresh(self) -> None:
         return self.monitoring_controller.refresh()

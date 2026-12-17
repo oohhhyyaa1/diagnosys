@@ -13,6 +13,7 @@ Diagnosys is a local-first desktop diagnostic application for understanding PC s
 
 ## Current capabilities
 
+- One-click checkup on Home: plain-language findings about free storage, memory, processor load, and uptime, the apps using the most memory, shortcuts to the matching Windows tools, and a copyable summary. Its limits are rules of thumb for the current moment, separate from the personal-baseline detection below.
 - Live CPU, memory, disk activity, GPU (where supported), network, uptime, and process monitoring.
 - Personal-baseline anomaly detection using median, percentile, and median absolute deviation.
 - Evidence-backed investigations with timelines, process context, explicit limitations, and next checks.
