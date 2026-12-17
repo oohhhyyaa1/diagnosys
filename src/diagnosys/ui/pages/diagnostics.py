@@ -37,7 +37,7 @@ def build(window) -> None:
         capture_actions = QHBoxLayout()
         window.start_investigation_button = QPushButton("Start capturing", objectName="PrimaryButton")
         window.start_investigation_button.clicked.connect(window.start_investigation)
-        window.stop_investigation_button = QPushButton("Stop & analyze")
+        window.stop_investigation_button = QPushButton("Stop && analyze")
         window.stop_investigation_button.clicked.connect(window.stop_investigation)
         window.stop_investigation_button.setEnabled(False)
         window.add_note_button = QPushButton("Add a note")

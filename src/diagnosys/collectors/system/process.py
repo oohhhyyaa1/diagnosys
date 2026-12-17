@@ -20,6 +20,8 @@ class ProcessCollector(Collector):
             for proc in psutil.process_iter(['pid', 'name', 'username', 'cpu_percent', 'memory_percent', 'num_threads', 'create_time']):
                 try:
                     info = proc.info
+                    if info['pid'] == 0:
+                        continue  # Windows' idle counter is unused CPU, not a consumer.
                     process_info = ProcessInfo(
                             pid=info['pid'],
                             name=info['name'] or f"unknown-{info['pid']}",
