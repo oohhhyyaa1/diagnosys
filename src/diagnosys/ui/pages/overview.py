@@ -4,13 +4,17 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractItemView, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QVBoxLayout
 from diagnosys.diagnostics.investigation import SYMPTOMS
 from diagnosys.ui.components import CircularGauge, MetricCard, ProgressMetric, SummaryCard, TrendChart
+from diagnosys.ui.pages.checkup import CheckupCard
 
 
 def build(window) -> None:
-        _, layout = window._page("Your PC, at a glance", "Start with the problem you noticed. Diagnosys will collect evidence while it happens.")
+        _, layout = window._page("Your PC, at a glance", "One click shows what needs attention. Nothing on your PC is changed.")
 
-        hero = MetricCard("What are you trying to fix?")
-        hero_text = QLabel("Choose a problem to start a focused investigation. Your measurements stay on this device.")
+        window.checkup_card = CheckupCard(window.run_checkup)
+        layout.addWidget(window.checkup_card)
+
+        hero = MetricCard("Problem only happens sometimes?")
+        hero_text = QLabel("Choose it below, then record while it happens. Your measurements stay on this device.")
         hero_text.setObjectName("MetricDetail")
         hero_text.setWordWrap(True)
         hero.content.addWidget(hero_text)

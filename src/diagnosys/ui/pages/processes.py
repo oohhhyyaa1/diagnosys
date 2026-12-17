@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from diagnosys.models.metrics import ProcessSnapshot
+from diagnosys.storage.timestamps import parse_timestamp
 
 
 def _table(columns: list[str], height: int = 180) -> QTableWidget:
@@ -50,7 +51,6 @@ class ProcessesPage(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("background: transparent;")
         scroll.viewport().setAutoFillBackground(False)
         root = QWidget()
         root.setObjectName("DashboardPage")
@@ -117,7 +117,7 @@ class ProcessesPage(QWidget):
         self.history_table.setRowCount(0)
         for item in history[:100]:
             _row(self.history_table, [
-                str(item.get("timestamp", ""))[-14:],
+                _sample_time(item.get("timestamp")),
                 str(item.get("process_name", "Unknown")),
                 str(item.get("pid", "")),
                 _percent(item.get("cpu_percent")),
@@ -140,6 +140,13 @@ def _process_values(process, now: datetime, include_io: bool) -> list[str]:
         values.extend((_rate(process.read_bytes_per_sec), _rate(process.write_bytes_per_sec)))
     values.extend((_started(process.create_time), _duration(process.create_time, now)))
     return values
+
+
+def _sample_time(value: object) -> str:
+    try:
+        return parse_timestamp(value).astimezone().strftime("%H:%M:%S")
+    except (AttributeError, TypeError, ValueError):
+        return "Unavailable"
 
 
 def _started(value: float | None) -> str:
